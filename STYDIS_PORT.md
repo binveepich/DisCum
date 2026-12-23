@@ -8,3 +8,5 @@ This branch adapts changes from [UwU-Stydis](https://github.com/binveepich/UwU-S
 - The port keeps the upstream authentication, client identification, telemetry, and button request behavior. Stydis-specific build discovery, client profiles, and outgoing opcode restrictions remain in the Stydis snapshot.
 
 The branch requires Python 3.9 or later. Each Client owns its Gateway session and cache. Create a separate Client per account. Existing accessors such as `client.gateway.session.guild(guild_id)` read and update that Client's cache, including after a fresh READY.
+
+See [the two-client example](examples/readme.md#check-two-independent-sessions) for an end-to-end smoke test.
