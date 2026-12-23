@@ -6,4 +6,4 @@ def calculateNonce(date="now"):
 	else:
 		import datetime
 		unixts = time.mktime(date.timetuple())
-	return str((int(unixts)*1000-1420070400000)*4194304)
+	return str((int(unixts * 1000) - 1420070400000) << 22)
