@@ -5,6 +5,17 @@ import requests
 
 from .logger import LogLevel, Logger
 
+# PATCH p01: every HTTP request gets a default (connect, read) timeout, otherwise a stalled
+# connection blocks the calling thread forever.
+DEFAULT_TIMEOUT = (10, 30)
+
+class TimeoutSession(requests.Session):
+	# PATCH p01: session that applies DEFAULT_TIMEOUT when the caller passed none
+	def request(self, method, url, **kwargs):
+		if kwargs.get("timeout") is None:
+			kwargs["timeout"] = DEFAULT_TIMEOUT
+		return super().request(method, url, **kwargs)
+
 #functions for REST requests in Wrapper class
 class Wrapper:
 	#returns formatted log string and color for REST requests
@@ -41,7 +52,7 @@ class Wrapper:
 	#header modifications, like endpoints that don't need auth, superproperties, etc; also for updating headers like xfingerprint
 	@staticmethod
 	def editedReqSession(reqsession, headerModifications):
-		edited = requests.Session()
+		edited = TimeoutSession() # PATCH p01: was requests.Session()
 		edited.headers.update(reqsession.headers.copy())
 		edited.proxies.update(reqsession.proxies.copy())
 		edited.cookies.update(reqsession.cookies.copy())
@@ -56,8 +67,10 @@ class Wrapper:
 
 	#only for "Connection reset by peer" errors. Influenced by praw's retry code
 	@staticmethod
-	def retryLogic(reqMethod, url, data, log):
-		remaining_attempts = 3
+	def retryLogic(reqMethod, url, data, log, attempts=3): # PATCH p01: attempts param
+		if attempts < 1:
+			raise ValueError("attempts must be at least 1")
+		remaining_attempts = attempts
 		while True:
 			try:
 				return reqMethod(url=url, **data)
@@ -74,21 +87,27 @@ class Wrapper:
 
 	#headerModifications = {"update":{}, "remove":[]}
 	@staticmethod
-	def sendRequest(reqsession, method, url, body=None, headerModifications={}, timeout=None, log={"console":True, "file":False}):
+	def sendRequest(reqsession, method, url, body=None, headerModifications=None, timeout=None, log=None, attempts=3):
 		#https://stackoverflow.com/a/6794329/14776493 + ty dolfies
-		if body is None:
-			body = None
-		if headerModifications == {}:
+		# PATCH p22: no mutable default args. headerModifications is mutated below (['remove']), so the caller's dict is copied.
+		if headerModifications:
+			headerModifications = {
+				k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+				for k, v in headerModifications.items()
+			}
+		else:
 			headerModifications = {}
 		if timeout is None:
-			timeout = None
-		if log == {"console":True, "file":False}:
+			timeout = DEFAULT_TIMEOUT # PATCH p01: never wait forever
+		if log is None:
 			log = {"console":True, "file":False}
 		#rest of stuff
 		if hasattr(reqsession, method): #just checks if post, get, whatever is a valid requests method
 			# 1. find function
-			stack = inspect.stack()
-			function_name = "({}->{})".format(str(stack[1][0].f_locals['self']).split(' ')[0], stack[1][3])
+			stack = inspect.stack(0) # PATCH p01: context=0, do not read source files on every request
+			caller_self = stack[1][0].f_locals.get('self', 'module') if len(stack) > 1 else 'module'
+			caller_func = stack[1][3] if len(stack) > 1 else '<module>'
+			function_name = "({}->{})".format(str(caller_self).split(' ')[0], caller_func)
 			# 2. edit request session if needed
 			if body == None:
 				if headerModifications.get('remove', None) == None:
@@ -114,7 +133,7 @@ class Wrapper:
 			if timeout != None:
 				data['timeout'] = timeout
 			# 6. the request
-			response = Wrapper.retryLogic(getattr(s, method), url, data, log)
+			response = Wrapper.retryLogic(getattr(s, method), url, data, log, attempts)
 			# 7. brotli decompression of response
 			if response and response.headers.get('Content-Encoding') == "br": #decompression; gzip/deflate is automatically handled by requests module
 				response._content = Wrapper.brdecompress(response.content, log)

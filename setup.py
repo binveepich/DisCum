@@ -17,7 +17,7 @@ DESCRIPTION = 'A Discord API Wrapper for Userbots/Selfbots written in Python.'
 URL = 'https://github.com/Merubokkusu/Discord-S.C.U.M'
 EMAIL = 'loser@merubokkusu.com'
 AUTHOR = 'Merubokkusu'
-REQUIRES_PYTHON = '>=2.7.0'
+REQUIRES_PYTHON = '>=3.9'
 VERSION = '1.4.1'
 
 # What packages are required for this module to be executed?
@@ -26,7 +26,7 @@ REQUIRED = [
     'requests_toolbelt',
     'brotli',
     'filetype',
-    'websocket-client==0.59.0',
+    'websocket-client>=1.6,<2',
     'ua-parser',
     'colorama'
 ]
@@ -123,19 +123,14 @@ setup(
     install_requires=REQUIRED,
     extras_require=EXTRAS,
     include_package_data=True,
-    license='MIT',
+    license='GPL-3.0-only',
+    license_files=['COPYING', 'LICENSE'],
     classifiers=[
         # Trove classifiers
         # Full list: https://pypi.python.org/pypi?%3Aaction=list_classifiers
-        'License :: OSI Approved :: MIT License',
+        'License :: OSI Approved :: GNU General Public License v3 (GPLv3)',
         'Programming Language :: Python',
-        'Programming Language :: Python :: 2',
-        'Programming Language :: Python :: 2.7',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.5',
-        'Programming Language :: Python :: 3.6',
-        'Programming Language :: Python :: 3.7',
-        'Programming Language :: Python :: 3.8',
         'Programming Language :: Python :: Implementation :: CPython',
         'Programming Language :: Python :: Implementation :: PyPy'
     ],
