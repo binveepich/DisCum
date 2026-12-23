@@ -1,32 +1,30 @@
+from copy import deepcopy
+
+
 class Session:
-	__slots__ = []
-	settings_ready = {}
-	settings_ready_supp = {}
+	__slots__ = ['settings_ready', 'settings_ready_supp']
+
 	def __init__(self, input_settings_ready, input_settings_ready_supp):
-		Session.settings_ready = input_settings_ready
-		Session.settings_ready_supp = input_settings_ready_supp
+		self.setSettingsReady(input_settings_ready)
+		self.setSettingsReadySupp(input_settings_ready_supp)
 
 	def setSettingsReady(self, data):
-		Session.settings_ready = dict(data)
-	
+		self.settings_ready = deepcopy(dict(data))
+
 	def setSettingsReadySupp(self, data):
-		Session.settings_ready_supp = dict(data)
+		self.settings_ready_supp = deepcopy(dict(data))
 
-	@property
-	def guild(self):
-		return Guild
+	def guild(self, guildID):
+		return Guild(self, guildID)
 
-	@property
-	def DM(self):
-		return DM
+	def DM(self, DMID):
+		return DM(self, DMID)
 
-	@property
-	def relationship(self):
-		return Relationship
+	def relationship(self, userID):
+		return Relationship(self, userID)
 
-	@property
-	def userGuildSetting(self):
-		return UserGuildSetting
+	def userGuildSetting(self, guildID):
+		return UserGuildSetting(self, guildID)
 
 	def read(self): #returns all Session settings
 		return [self.settings_ready, self.settings_ready_supp]
@@ -55,20 +53,20 @@ class Session:
 		return [guildID for guildID in self.guilds if "removed" not in self.guilds[guildID]]
 
 	def setGuildData(self, guildID, guildData):
-		self.settings_ready.setdefault('guilds', {})[guildID] = guildData
+		self.settings_ready.setdefault('guilds', {})[guildID] = deepcopy(guildData)
 
 	def removeGuildData(self, guildID):
 		self.guilds.pop(guildID, None)
 
 	def setDmData(self, channelID, channelData):
 		self.settings_ready.setdefault('private_channels', {})
-		self.settings_ready['private_channels'][channelID] = channelData
+		self.settings_ready['private_channels'][channelID] = deepcopy(channelData)
 
 	def removeDmData(self, channelID):
 		self.DMs.pop(channelID, None)
 
 	def setVoiceStateData(self, guildID, voiceStateData):
-		self.settings_ready_supp.setdefault('voice_states', {})[guildID] = voiceStateData
+		self.settings_ready_supp.setdefault('voice_states', {})[guildID] = deepcopy(voiceStateData)
 
 	###***RELATIONSHIPS***### (general)
 	@property
@@ -166,7 +164,7 @@ class Session:
 		
 	def updateUserSettings(self, data):
 		self.settings_ready.setdefault('user_settings', {})
-		self.settings_ready['user_settings'].update(data)
+		self.settings_ready['user_settings'].update(deepcopy(data))
 
 	###other stuff
 	@property
@@ -210,60 +208,86 @@ class Session:
 		return self.settings_ready['tutorial'] #that tutorial you get when you first make an account
 
 
+class _SessionView(Session):
+	"""A view that follows its owner's cache across READY updates."""
+
+	__slots__ = ['_session']
+
+	def __init__(self, session):
+		self._session = session
+
+	@property
+	def settings_ready(self):
+		return self._session.settings_ready
+
+	@settings_ready.setter
+	def settings_ready(self, data):
+		self._session.settings_ready = data
+
+	@property
+	def settings_ready_supp(self):
+		return self._session.settings_ready_supp
+
+	@settings_ready_supp.setter
+	def settings_ready_supp(self, data):
+		self._session.settings_ready_supp = data
+
+
 ###specific guild
-class Guild(Session):
+class Guild(_SessionView):
 	__slots__ = ['guildID']
-	def __init__(self, guildID):
+	def __init__(self, session, guildID):
+		super().__init__(session)
 		self.guildID = guildID
 
 	@property
-	def data(self): #self.settings_ready['guilds']
-		return Session.settings_ready['guilds'][self.guildID]
+	def data(self):
+		return self.guilds[self.guildID]
 
 	def setData(self, newData):
-		Session.settings_ready['guilds'][self.guildID] = newData
+		self.setGuildData(self.guildID, newData)
 
 	def updateData(self, data):
-		Session.settings_ready['guilds'][self.guildID].update(data)
+		self.data.update(deepcopy(data))
 
 	@property
 	def unavailable(self):
-		return 'unavailable' in Session.settings_ready['guilds'][self.guildID]
+		return 'unavailable' in self.data
 
 	@property
 	def hasMembers(self):
-		if self.guildID not in Session.settings_ready['guilds']:
+		if self.guildID not in self.guilds:
 			return False
-		return len(Session.settings_ready['guilds'][self.guildID]['members']) >= 0
+		return len(self.data['members']) >= 0
 
 	@property
 	def members(self):
-		return Session.settings_ready['guilds'][self.guildID]['members']
+		return self.data['members']
 
 	@property
 	def memberIDs(self):
 		return list(self.members)
 
 	def resetMembers(self):
-		Session.settings_ready['guilds'][self.guildID]['members'] = {}
+		self.data['members'] = {}
 
 	def updateOneMember(self, userID, userProperties):
-		Session.settings_ready['guilds'][self.guildID]['members'][userID] = userProperties
+		self.members[userID] = deepcopy(userProperties)
 
 	def updateMembers(self, memberdata): #where member data is a dictionary --> {userId: {properties}, ...}
-		Session.settings_ready['guilds'][self.guildID]['members'].update(memberdata)
+		self.members.update(deepcopy(memberdata))
 
 	@property
 	def owner(self):
-		return Session.settings_ready['guilds'][self.guildID]['owner_id'] #returns type int
+		return self.data['owner_id'] #returns type int
 
 	@property
 	def boostLvl(self):
-		return Session.settings_ready['guilds'][self.guildID]['premium_tier']
+		return self.data['premium_tier']
 
 	@property
 	def emojis(self):
-		return Session.settings_ready['guilds'][self.guildID]['emojis']
+		return self.data['emojis']
 
 	@property
 	def emojiIDs(self):
@@ -271,136 +295,136 @@ class Guild(Session):
 
 	@property
 	def banner(self):
-		return Session.settings_ready['guilds'][self.guildID]['banner']
+		return self.data['banner']
 
 	@property
 	def discoverySplash(self): #not sure what this is about, something about server discoverability i guess (https://discord.com/developers/docs/resources/guild)
-		return Session.settings_ready['guilds'][self.guildID]['discovery_splash']
+		return self.data['discovery_splash']
 
 	@property
 	def msgNotificationSettings(self): #returns an int, 0=all messages, 1=only mentions (https://discord.com/developers/docs/resources/guild#guild-object-default-message-notification-level)
-		return Session.settings_ready['guilds'][self.guildID]['default_message_notifications']
+		return self.data['default_message_notifications']
 
 	@property
 	def rulesChannelID(self):
-		return Session.settings_ready['guilds'][self.guildID]['rules_channel_id']
+		return self.data['rules_channel_id']
 
 	@property
 	def verificationLvl(self): #returns an int, 0-4 (https://discord.com/developers/docs/resources/guild#guild-object-verification-level)
-		return Session.settings_ready['guilds'][self.guildID]['verification_level']
+		return self.data['verification_level']
 
 	@property
 	def features(self): #returns a list of strings (https://discord.com/developers/docs/resources/guild#guild-object-guild-features)
-		return Session.settings_ready['guilds'][self.guildID]['features']
+		return self.data['features']
 
 	@property
 	def joinTime(self): #returns when you joined the server, type string
-		return Session.settings_ready['guilds'][self.guildID]['joined_at']
+		return self.data['joined_at']
 
 	@property
 	def region(self):
-		return Session.settings_ready['guilds'][self.guildID]['region']
+		return self.data['region']
 
 	@property
 	def applicationID(self): #returns application id of the guild creator if it is bot-created (https://discord.com/developers/docs/resources/guild#guild-object-guild-features)
-		return Session.settings_ready['guilds'][self.guildID]['application_id']
+		return self.data['application_id']
 
 	@property
 	def afkChannelID(self): #not sure what this is
-		return Session.settings_ready['guilds'][self.guildID]['afk_channel_id']
+		return self.data['afk_channel_id']
 
 	@property
 	def icon(self): #https://discord.com/developers/docs/reference#image-formatting
-		return Session.settings_ready['guilds'][self.guildID]['icon']
+		return self.data['icon']
 
 	@property
 	def name(self):
-		return Session.settings_ready['guilds'][self.guildID]['name']
+		return self.data['name']
 
 	@property
 	def maxVideoChannelUsers(self):
-		return Session.settings_ready['guilds'][self.guildID]['max_video_channel_users']
+		return self.data['max_video_channel_users']
 
 	@property
 	def roles(self): #https://discord.com/developers/docs/topics/permissions#role-object
-		return Session.settings_ready['guilds'][self.guildID]['roles']
+		return self.data['roles']
 
 	@property
 	def publicUpdatesChannelID(self):
-		return Session.settings_ready['guilds'][self.guildID]['public_updates_channel_id']
+		return self.data['public_updates_channel_id']
 
 	@property
 	def systemChannelFlags(self): #https://discord.com/developers/docs/resources/guild#guild-object-system-channel-flags
-		return Session.settings_ready['guilds'][self.guildID]['system_channel_flags']
+		return self.data['system_channel_flags']
 
 	@property
 	def mfaLvl(self): #https://discord.com/developers/docs/resources/guild#guild-object-mfa-level
-		return Session.settings_ready['guilds'][self.guildID]['mfa_level']
+		return self.data['mfa_level']
 
 	@property
 	def afkTimeout(self): #returns type int, unit seconds, https://discord.com/developers/docs/resources/guild
-		return Session.settings_ready['guilds'][self.guildID]['afk_timeout']
+		return self.data['afk_timeout']
 
 	@property
 	def hashes(self): #https://github.com/discord/discord-api-docs/issues/1642
-		return Session.settings_ready['guilds'][self.guildID]['guild_hashes']
+		return self.data['guild_hashes']
 
 	@property
 	def systemChannelID(self): #returns an int, the id of the channel where guild notices such as welcome messages and boost events are posted
-		return Session.settings_ready['guilds'][self.guildID]['system_channel_id']
+		return self.data['system_channel_id']
 
 	@property
 	def lazy(self): #slightly different naming format since it returns a boolean (https://luna.gitlab.io/discord-unofficial-docs/lazy_guilds.html)
-		return Session.settings_ready['guilds'][self.guildID]['lazy']
+		return self.data['lazy']
 
 	@property
 	def numBoosts(self): #get number of boosts the server has gotten
-		return Session.settings_ready['guilds'][self.guildID]['premium_subscription_count']
+		return self.data['premium_subscription_count']
 
 	@property
 	def large(self): #slightly different naming format since it returns a boolean, large if more than 250 members
-		return Session.settings_ready['guilds'][self.guildID]['large']
+		return self.data['large']
 
 	@property
 	def threads(self):
-		return Session.settings_ready['guilds'][self.guildID]['threads']
+		return self.data['threads']
 
 	@property
 	def explicitContentFilter(self): #https://discord.com/developers/docs/resources/guild#guild-object-explicit-content-filter-level
-		return Session.settings_ready['guilds'][self.guildID]['explicit_content_filter']
+		return self.data['explicit_content_filter']
 
 	@property
 	def splashHash(self): #not sure what this is for
-		return Session.settings_ready['guilds'][self.guildID]['splash']
+		return self.data['splash']
 
 	@property
 	def memberCount(self):
-		return Session.settings_ready['guilds'][self.guildID]['member_count']
+		return self.data['member_count']
 
 	@property
 	def description(self):
-		return Session.settings_ready['guilds'][self.guildID]['description']
+		return self.data['description']
 
 	@property
 	def vanityUrlCode(self):
-		return Session.settings_ready['guilds'][self.guildID]['vanity_url_code']
+		return self.data['vanity_url_code']
 
 	@property
 	def preferredLocale(self):
-		return Session.settings_ready['guilds'][self.guildID]['preferred_locale']
+		return self.data['preferred_locale']
 
 	def updateChannelData(self, channelID, channelData): #can also be used to update categories
-		Session.settings_ready['guilds'][self.guildID]['channels'][channelID].update(channelData)
+		self.channelsAndCategories[channelID].update(deepcopy(channelData))
 
 	def setChannelData(self, channelID, channelData): #can also be used to update categories
-		Session.settings_ready['guilds'][self.guildID]['channels'][channelID] = channelData
+		self.channelsAndCategories[channelID] = deepcopy(channelData)
 
 	def removeChannelData(self, channelID):
-		Session.settings_ready['guilds'][self.guildID]['channels'].pop(channelID, None)
+		self.data['channels'].pop(channelID, None)
 
 	@property
 	def channelsAndCategories(self): #returns all categories and all channels, all the data about that, wall of data so it can be a bit overwhelming, useful if you want to check how many channels your server has since discord counts categories as channels
-		return Session.settings_ready['guilds'][self.guildID]['channels']
+		return self.data['channels']
 
 	@property
 	def allChannelAndCategoryIDs(self): #all of them, even ones you've been removed from
@@ -442,66 +466,67 @@ class Guild(Session):
 
 	@property
 	def voiceStates(self): #https://discord.com/developers/docs/resources/voice#voice-state-object
-		return Session.settings_ready_supp['voice_states'][self.guildID]
+		return self.settings_ready_supp['voice_states'][self.guildID]
 
 	@property
 	def me(self): #my roles, nick, etc in a guild
-		return Session.settings_ready['guilds'][self.guildID]['my_data']
+		return self.data['my_data']
 
 	@property
 	def applicationCommandCount(self):
-		return Session.settings_ready['guilds'][self.guildID].get('application_command_count')
+		return self.data.get('application_command_count')
 
 	@property
 	def maxMembers(self):
-		return Session.settings_ready['guilds'][self.guildID]['max_members']
+		return self.data['max_members']
 	
 	@property
 	def stages(self):
-		return Session.settings_ready['guilds'][self.guildID]['stage_instances']
+		return self.data['stage_instances']
 
 	@property
 	def stickers(self):
-		return Session.settings_ready['guilds'][self.guildID]['stickers']
+		return self.data['stickers']
 
 ###specific relationship
-class Relationship(Session): #not the same organization as class guild
+class Relationship(_SessionView): #not the same organization as class guild
 	__slots__ = ['userID']
-	def __init__(self, userID):
+	def __init__(self, session, userID):
+		super().__init__(session)
 		self.userID = userID
 
 	@property
 	def data(self): #usernames and discriminators are no longer provided in this data
-		return Session.settings_ready['relationships'][self.userID]
+		return self.settings_ready['relationships'][self.userID]
 
 ###specific DM
-class DM(Session):
+class DM(_SessionView):
 	__slots__ = ['DMID']
-	def __init__(self, DMID):
+	def __init__(self, session, DMID):
+		super().__init__(session)
 		self.DMID = DMID
 
 	@property
 	def data(self):
-		return Session.settings_ready['private_channels'][self.DMID]
+		return self.settings_ready['private_channels'][self.DMID]
 
 	def updateData(self, data):
-		Session.settings_ready['private_channels'][self.DMID].update(data)
+		self.data.update(deepcopy(data))
 
 	@property
 	def recipients(self): #returns everyone in that DM except you
 		return self.data['recipient_ids']
 
 ###specific User Guild Settings; keep in mind that user guild settings also includes some group dm notification settings stuff
-class UserGuildSetting(Session):
+class UserGuildSetting(_SessionView):
 	__slots__ = ['guildID']
-	def __init__(self, guildID):
+	def __init__(self, session, guildID):
+		super().__init__(session)
 		self.guildID = guildID
 
 	@property
 	def data(self):
-		if len(Session.settings_ready['user_guild_settings']['entries']) == 0:
-			return None
-		for i in range(len(Session.settings_ready['user_guild_settings']['entries'])):
-			if Session.settings_ready['user_guild_settings']['entries'][i]['guild_id'] == self.guildID:
-				return Session.settings_ready['user_guild_settings']['entries'][i]
+		for entry in self.userGuildSettings.get('entries', ()):
+			if entry['guild_id'] == self.guildID:
+				return entry
 		return None

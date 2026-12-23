@@ -319,8 +319,8 @@ class GatewayServer:
 			self._last_err = None
 			self.session_id = response['d']['session_id']
 			settings_ready = resp.parsed.ready() #parsed
-			if not self.resetMembersOnSessionReconnect and self.session.read()[0]:
-				for guildID in settings_ready['guilds']:
+			if not self.resetMembersOnSessionReconnect:
+				for guildID in settings_ready['guilds'].keys() & self.session.guilds.keys():
 					settings_ready['guilds'][guildID]['members'] = self.session.guild(guildID).members
 			self.session.setSettingsReady(settings_ready)
 			self._sessionEstablished("READY")
