@@ -5,6 +5,6 @@ This branch adapts changes from [UwU-Stydis](https://github.com/binveepich/UwU-S
 - REST requests get a default connect and read timeout. Request helpers preserve the caller's header overrides and interaction data.
 - The Gateway tracks server sequence numbers, checks heartbeat acknowledgments, applies bounded retry delays, and stops on fatal close codes. Handler execution uses a fixed-size pool.
 - READY parsing and session access handle missing fields. Upstream mappings for channel and relationship types are preserved.
-- The port keeps the upstream authentication and client identification behavior. Stydis-specific build discovery, client profiles, and outgoing opcode restrictions remain in the Stydis snapshot.
+- The port keeps the upstream authentication, client identification, telemetry, and button request behavior. Stydis-specific build discovery, client profiles, and outgoing opcode restrictions remain in the Stydis snapshot.
 
 The branch requires Python 3.9 or later. Session storage still follows the upstream shared-state model.
